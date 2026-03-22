@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>OrçaZap PRO</title>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+*{box-sizing:border-box;}
+
+body{
+margin:0;
+font-family:Arial;
+background:linear-gradient(180deg,#0f172a,#020617);
+color:white;
+}
+
+.container{
+max-width:600px;
+margin:auto;
+padding:12px;
+}
+
+h1{
+text-align:center;
+color:#22c55e;
+}
+
+.card{
+background:#1e293b;
+padding:14px;
+border-radius:12px;
+margin-bottom:12px;
+}
+
+input,select,textarea{
+width:100%;
+padding:14px;
+margin-top:8px;
+border-radius:8px;
+border:none;
+background:#334155;
+color:white;
+font-size:16px;
+}
+
+.date-wrap{width:100%;overflow:hidden;}
+.date-wrap input{width:100%;}
+
+label{
+margin-top:8px;
+display:block;
+color:#94a3b8;
+}
+
+button{
+width:100%;
+padding:14px;
+margin-top:10px;
+border-radius:8px;
+border:none;
+font-weight:bold;
+background:#22c55e;
+color:black;
+}
+
+.btn-red{background:red;color:white;}
+
+.lista-item{
+background:#334155;
+padding:10px;
+border-radius:8px;
+margin-top:6px;
+}
+
+.total{
+color:#4ade80;
+font-size:18px;
+}
+
+.hidden{display:none;}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h1>OrçaZap PRO</h1>
+
+<div class="card">
+<input id="nomeOrcamento" placeholder="Nome do orçamento">
+<input id="empresa" placeholder="Empresa">
+<input id="cliente" placeholder="Cliente">
+<input id="telefone" placeholder="Telefone">
+
+<label>Selecionar data:</label>
+<div class="date-wrap">
+<input id="data" type="date">
+</div>
+</div>
+
+<div class="card">
+<h3>Descrição</h3>
+<textarea id="descricao"></textarea>
+</div>
+
+<div class="card">
+<h3>Materiais / Produto</h3>
+
+<input id="mNome" placeholder="Nome">
+
+<select id="tipoMaterial" onchange="mudarPlaceholder()">
+<option value="unidade">Unidade</option>
+<option value="fardo">Fardo</option>
+</select>
+
+<input id="mQtd" type="number" placeholder="Quantidade">
+<input id="mValor" type="number" placeholder="Valor unitário">
+
+<button onclick="addMaterial()">Adicionar</button>
+
+<div id="listaM"></div>
+<p class="total">Total materiais: <span id="totalMateriais">R$ 0</span></p>
+</div>
+
+<div class="card">
+<h3>Mão de obra</h3>
+
+<select id="tipoMao" onchange="trocarMao()">
+<option value="fixo">Valor fixo</option>
+<option value="metro">Por metro</option>
+</select>
+
+<div id="fixo">
+<input id="maoValor" type="number" placeholder="Valor">
+</div>
+
+<div id="metro" class="hidden">
+<input id="valorMetro" type="number" placeholder="Valor por metro">
+<input id="qtdMetro" type="number" placeholder="Quantidade de metros">
+</div>
+
+</div>
+
+<div class="card">
+<h3>Configurações (o que aparecerá no orçamento)</h3>
+
+<label><input type="checkbox" id="mostrarMateriais" checked> Mostrar materiais</label>
+<label><input type="checkbox" id="mostrarValores" checked> Mostrar valores</label>
+<label><input type="checkbox" id="mostrarMao" checked> Mostrar mão de obra</label>
+<label><input type="checkbox" id="mostrarPagamento" checked> Mostrar pagamento</label>
+<label><input type="checkbox" id="mostrarDesconto" checked> Mostrar desconto</label>
+
+</div>
+
+<div class="card">
+<h3>Pagamento</h3>
+
+<select id="tipoPagamento" onchange="trocarPagamento()">
+<option value="avista">À vista</option>
+<option value="parcelado">Parcelado</option>
+</select>
+
+<div id="avista">
+<input id="valorAvista" type="number" placeholder="Valor total">
+<input id="descAvista" type="number" placeholder="% desconto">
+</div>
+
+<div id="parcelado" class="hidden">
+<input id="valorParcelado" type="number" placeholder="Valor total">
+<input id="descParcelado" type="number" placeholder="% desconto">
+<input id="parcelas" type="number" placeholder="Parcelas">
+</div>
+
+<button onclick="calcular()">Calcular</button>
+
+<p class="total" id="totalFinal">R$ 0</p>
+
+<button onclick="mostrarPix()">Adicionar PIX</button>
+
+<div id="pixArea" class="hidden">
+<select id="tipoPix">
+<option>CPF</option>
+<option>Email</option>
+<option>Telefone</option>
+<option>Aleatória</option>
+</select>
+
+<input id="chavePix" placeholder="Chave PIX">
+<button class="btn-red" onclick="removerPix()">Remover PIX</button>
+</div>
+
+</div>
+
+<div class="card">
+<button onclick="whats()">WhatsApp</button>
+<button onclick="pdf()">PDF</button>
+<button class="btn-red" onclick="limpar()">Limpar tudo</button>
+</div>
+
+</div>
+
+<script>
+
+let materiais=[];
+
+// PLACEHOLDER
+function mudarPlaceholder(){
+mValor.placeholder = tipoMaterial.value==="fardo" ? "Valor do fardo" : "Valor unitário";
+}
+
+// ADD MATERIAL
+function addMaterial(){
+materiais.push({
+nome:mNome.value,
+tipo:tipoMaterial.value,
+qtd:Number(mQtd.value),
+valor:Number(mValor.value)
+});
+render();
+calcularBase();
+mNome.value=""; mQtd.value=""; mValor.value="";
+}
+
+// RENDER
+function render(){
+let total=0;
+listaM.innerHTML="";
+
+materiais.forEach((m,i)=>{
+let t=m.qtd*m.valor;
+total+=t;
+
+listaM.innerHTML+=`
+<div class="lista-item">
+${m.nome} (${m.tipo})<br>
+${m.qtd} x ${m.valor} = R$ ${t.toFixed(2)}
+<button class="btn-red" onclick="remover(${i})">X</button>
+</div>`;
+});
+
+totalMateriais.innerText="R$ "+total.toFixed(2);
+calcularBase();
+}
+
+// REMOVE
+function remover(i){
+materiais.splice(i,1);
+render();
+}
+
+// MÃO DE OBRA
+function trocarMao(){
+fixo.classList.toggle("hidden", tipoMao.value!=="fixo");
+metro.classList.toggle("hidden", tipoMao.value!=="metro");
+calcularBase();
+}
+
+// PAGAMENTO
+function trocarPagamento(){
+avista.classList.toggle("hidden", tipoPagamento.value!=="avista");
+parcelado.classList.toggle("hidden", tipoPagamento.value!=="parcelado");
+}
+
+// BASE AUTOMÁTICA
+function calcularBase(){
+
+let totalMateriais = materiais.reduce((a,m)=>a+(m.qtd*m.valor),0);
+
+let mao = tipoMao.value==="fixo"
+? Number(maoValor.value||0)
+: Number(valorMetro.value||0)*Number(qtdMetro.value||0);
+
+let total = totalMateriais + mao;
+
+if(tipoPagamento.value==="avista"){
+if(!valorAvista.dataset.editado){
+valorAvista.value = total.toFixed(2);
+}
+}else{
+if(!valorParcelado.dataset.editado){
+valorParcelado.value = total.toFixed(2);
+}
+}
+
+}
+
+// INPUT AUTO
+maoValor.addEventListener("input", calcularBase);
+valorMetro.addEventListener("input", calcularBase);
+qtdMetro.addEventListener("input", calcularBase);
+
+// EDITÁVEL
+valorAvista.addEventListener("input", ()=>valorAvista.dataset.editado=true);
+valorParcelado.addEventListener("input", ()=>valorParcelado.dataset.editado=true);
+
+// CALCULAR FINAL
+function calcular(){
+
+let valor = tipoPagamento.value==="avista"
+? Number(valorAvista.value||0)
+: Number(valorParcelado.value||0);
+
+let desconto = tipoPagamento.value==="avista"
+? Number(descAvista.value||0)
+: Number(descParcelado.value||0);
+
+let total = valor - (valor*(desconto/100));
+
+if(tipoPagamento.value==="parcelado"){
+let p=Number(parcelas.value||1);
+let parcela=total/p;
+totalFinal.innerText=`R$ ${total.toFixed(2)} (${p}x de ${parcela.toFixed(2)})`;
+}else{
+totalFinal.innerText="R$ "+total.toFixed(2);
+}
+
+}
+
+// PIX
+function mostrarPix(){pixArea.classList.remove("hidden");}
+function removerPix(){pixArea.classList.add("hidden");chavePix.value="";}
+
+// TEXTO
+function gerarTexto(){
+
+let totalMateriais = materiais.reduce((a,m)=>a+(m.qtd*m.valor),0);
+
+let mao = tipoMao.value==="fixo"
+? Number(maoValor.value||0)
+: Number(valorMetro.value||0)*Number(qtdMetro.value||0);
+
+let valorBase = tipoPagamento.value==="avista"
+? Number(valorAvista.value||0)
+: Number(valorParcelado.value||0);
+
+let desconto = tipoPagamento.value==="avista"
+? Number(descAvista.value||0)
+: Number(descParcelado.value||0);
+
+let valorDesconto = valorBase * (desconto/100);
+let totalFinalCalc = valorBase - valorDesconto;
+
+let txt = "📄 ORÇAMENTO\n\n";
+
+// DADOS PRINCIPAIS
+txt += `🏢 Empresa: ${empresa.value || "-"}\n`;
+txt += `👤 Cliente: ${cliente.value || "-"}\n`;
+txt += `📞 Telefone: ${telefone.value || "-"}\n`;
+txt += `📅 Data: ${data.value || "-"}\n`;
+
+if(descricao.value){
+txt += `\n📝 Descrição:\n${descricao.value}\n`;
+}
+
+// MATERIAIS
+if(mostrarMateriais.checked){
+txt += "\n📦 Materiais:\n";
+
+materiais.forEach(m=>{
+let totalItem = m.qtd * m.valor;
+
+txt += `• ${m.nome} (${m.tipo})\n`;
+
+if(mostrarValores.checked){
+txt += `  ${m.qtd} x ${m.valor} = R$ ${totalItem.toFixed(2)}\n`;
+}
+});
+
+txt += `\nTotal materiais: R$ ${totalMateriais.toFixed(2)}\n`;
+}
+
+// MÃO DE OBRA
+if(mostrarMao.checked){
+txt += `\n🔧 Mão de obra: R$ ${mao.toFixed(2)}\n`;
+}
+
+// PAGAMENTO
+if(mostrarPagamento.checked){
+txt += `\n💳 Forma: ${tipoPagamento.value}\n`;
+txt += `Valor antes do desconto: R$ ${valorBase.toFixed(2)}\n`;
+}
+
+// DESCONTO
+if(mostrarDesconto.checked){
+txt += `Desconto (${desconto}%): -R$ ${valorDesconto.toFixed(2)}\n`;
+}
+
+// TOTAL FINAL
+txt += `\n💰 Total final: R$ ${totalFinalCalc.toFixed(2)}\n`;
+
+// PARCELAS
+if(tipoPagamento.value==="parcelado"){
+let p = Number(parcelas.value||1);
+let parcela = totalFinalCalc / p;
+txt += `Parcelado: ${p}x de R$ ${parcela.toFixed(2)}\n`;
+}
+
+// PIX
+if(!pixArea.classList.contains("hidden")){
+txt += `\n💲 PIX: ${chavePix.value}\n`;
+}
+
+return txt;
+}
+
+// WHATS
+function whats(){
+window.open(`https://wa.me/55${telefone.value}?text=${encodeURIComponent(gerarTexto())}`);
+}
+
+// PDF
+function pdf(){
+const { jsPDF } = window.jspdf;
+
+let doc = new jsPDF();
+
+// REMOVE EMOJIS PARA PDF
+let texto = gerarTexto()
+.replace(/[\u{1F300}-\u{1FAFF}]/gu, "") // remove emojis
+.split("\n");
+
+let y = 10;
+
+texto.forEach(linha=>{
+doc.text(linha,10,y);
+y += 7;
+
+if(y > 280){
+doc.addPage();
+y = 10;
+}
+});
+
+doc.save("orcamento.pdf");
+}
+
+// LIMPAR
+function limpar(){location.reload();}
+
+</script>
+
+</body>
+</html>
